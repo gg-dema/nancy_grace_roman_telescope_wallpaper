@@ -161,25 +161,33 @@ class Wall:
     everybody receives that one.
     """
 
+    STALL = 10       # seconds without a frame that count as frozen
     TTL = 8          # seconds without a heartbeat before a screen is dropped
     MAX_ITEMS = 16   # bound on remembered screens / channels
 
     def __init__(self):
         self.lock = threading.Lock()
-        self.screens = {}  # page id -> (last seen, rect)
+        self.screens = {}  # page id -> (last seen, rect, seconds since last frame)
         self.legs = {}     # channel -> latest agreed leg
 
-    def hello(self, page, rect):
+    def hello(self, page, rect, idle=0):
         rect = [int(v) for v in rect]
         if len(rect) != 4 or min(rect[2:]) < 1:
             raise ValueError("bad rect")
         now = time.monotonic()
         with self.lock:
-            self.screens[str(page)] = (now, rect)
+            self.screens[str(page)] = (now, rect, float(idle))
             live = {k: v for k, v in self.screens.items() if now - v[0] < self.TTL}
             self.screens = dict(sorted(live.items(), key=lambda kv: -kv[1][0])[:self.MAX_ITEMS])
             # a reloaded page has a new id but the same rectangle
-            return sorted({tuple(r) for _, r in self.screens.values()})
+            return sorted({tuple(r) for _, r, _ in self.screens.values()})
+
+    def stalled(self):
+        """True if a page is alive but the desktop no longer lets it draw."""
+        now = time.monotonic()
+        with self.lock:
+            return any(now - seen < self.TTL and idle > self.STALL
+                       for seen, _, idle in self.screens.values())
 
     def agree(self, channel, after, leg):
         end = float(leg["t0"]) + float(leg["dur"])
@@ -235,6 +243,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._send(200, body, "application/json")
         if path == "/targets.json":
             return self._send(200, json.dumps(TARGETS).encode(), "application/json")
+        if path == "/api/stalled":
+            return self._send(200, json.dumps(self.wall.stalled()).encode(), "application/json")
         if path == "/healthz":
             return self._send(200, b"ok", "text/plain")
         return super().do_GET()
@@ -249,7 +259,7 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             q = json.loads(self.rfile.read(size))
             if self.path == "/api/screens":
-                out = {"screens": self.wall.hello(q["id"], q["rect"])}
+                out = {"screens": self.wall.hello(q["id"], q["rect"], q.get("idle", 0))}
             elif self.path == "/api/leg":
                 out = {"leg": self.wall.agree(str(q["channel"]), q["after"], q["leg"])}
             else:

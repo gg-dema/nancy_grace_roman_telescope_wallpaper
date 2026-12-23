@@ -80,16 +80,19 @@ The defaults live in `static/config.json`. URL parameters override them.
 | `cycle` | `10` | Minutes per target when cycling. The switch happens at the end of the running leg. |
 | `speed` | `slow` | `slow` (legs of 60–90 s), `medium` (35–55 s) or `fast` (20–30 s) |
 | `maxHop` | `1.5` | Most screen-widths (of the widest monitor) the camera travels in one leg. Lower is calmer. |
-| `maxSpeed` | `1.8` | Top speed of the picture on screen, in screen-widths per minute, panning and zooming together. Long moves take more time instead of exceeding it. The default belongs to `speed`: 1.8, 3 or 5.4. |
+| `fps` | `24` | Frames drawn per second. Lower is lighter on the computer. |
+| `maxSpeed` | `0.9` | Top speed of the picture on screen, in screen-widths per minute, panning and zooming together. Long moves take more time instead of exceeding it. The default belongs to `speed`: 0.9, 1.5 or 2.7. |
 | `legMin`, `legMax` | — | Leg duration range in seconds. Overrides `speed`. `maxSpeed` can make a leg longer. |
-| `zoomMin`, `zoomMax` | `1.5`, `12` | Zoom range. 1 means the full image width fits the screen, or all screens together. With several monitors the maximum is reduced to keep the same sharpness. Galactic Center tiles stay sharp up to about 60. |
-| `breath` | `0.3` | How far the camera pulls back mid-leg on long hops |
-| `poiChance` | `0.2` | Probability of flying to a curated point (`targets.json` → `pois`) instead of a random region |
+| `zoomMin` | `1.5` | Widest view. 1 means the full image width fits the screen, or all screens together. The view stays closer where the image would not fill the screens. |
+| `zoomLimit` | `0.8` | Closest view, as a share of the image's full resolution (one image pixel per screen pixel). |
+| `zoomMax` | — | Optional extra cap on the closest view, on the scale of `zoomMin` for the widest monitor. |
+| `breath` | `0.3` | How far the camera pulls back in the middle of a pan |
+| `poiChance` | `0.2` | Probability that a target opens at a curated point (`targets.json` → `pois`) instead of a random region |
 | `hud` | `0` | `1` shows the title and credit caption, which fades after 8 s. Press `h` to toggle it. |
 | `span` | `auto` | One picture across all monitors: `auto`, `1` or `0` (see above) |
 | `drawer` | WebGL | `canvas` forces the 2-D canvas renderer |
 
-Example: `http://localhost:8765/?target=galactic&speed=medium&zoomMin=2&zoomMax=30&hud=1`
+Example: `http://localhost:8765/?target=galactic&speed=medium&zoomMin=2&zoomLimit=0.5&hud=1`
 
 ## How it works
 - **`server.py`** uses only the standard library (`ThreadingHTTPServer`). It serves `static/` and proxies `/tiles/<set>/<l>/<y>/<y>_<x>.png` upstream. Only known sets and valid coordinates are accepted.
@@ -97,11 +100,12 @@ Example: `http://localhost:8765/?target=galactic&speed=medium&zoomMin=2&zoomMax=
   - Concurrent requests for the same tile share one upstream fetch.
   - Missing (sparse) tiles are remembered and answered with a 1×1 transparent PNG.
   - Responses carry `Cache-Control: max-age=86400` so the browser cache also helps.
-- **`/api/coverage/<set>`** records which 8×8 level-3 tiles contain image data. The server computes this once in the background and caches it. The autopilot picks destinations only from regions whose four neighbours also have data, The camera also computes, for every leg, the lowest zoom at which the whole screen stays inside the image along the path, and never zooms out further, so no black border is ever shown.
+- **`/api/coverage/<set>`** records which 8×8 level-3 tiles contain image data. The server computes this once in the background and caches it. Every leg is checked along its path against this map, for all screens, so no black border is shown.
 - **`static/drift.js`** is the autopilot. It plans legs, and computes the camera position from a leg and the system clock.
   - Each leg starts and stops softly and cruises at an even on-screen speed in between.
-  - Zoom is interpolated in log space with a `sin(πt)` pull-back mid-leg, so long hops feel like a fly-out and fly-in.
+  - About three legs in four zoom, in and out by turns; the others pan. A zoom heads straight for one point of the picture.
 - **`static/wall.js`** joins the monitors. Each page reports its desktop rectangle to `/api/screens` every 2 s and gets back all live ones. Shortly before a leg ends, every page proposes the next one to `/api/leg`. The server keeps the first proposal and returns it to all, so all pages compute the same camera position.
+  - After an unlock the desktop sometimes leaves a wallpaper window frozen. Pages report when they last drew, and `hidamari-watch.sh` asks `/api/stalled` 15 s after each unlock and restarts Hidamari if a screen is frozen.
   - Drawing stops while a page is hidden. It then rejoins the shared camera at its current position.
 - **`static/app.js`** sets up OpenSeadragon 5 (WebGL drawer, `blendTime` 1.5 s cross-fades, preload). Before each leg it warms the tiles at the destination, and it fades through black when switching targets.
 

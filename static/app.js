@@ -7,14 +7,15 @@
   const catalog = await (await fetch('/targets.json')).json();
 
   // URL params override config.json
-  for (const k of ['drawer', 'target', 'speed', 'zoomMin', 'zoomMax', 'breath', 'cycle', 'hud', 'legMin', 'legMax', 'poiChance', 'maxHop', 'maxSpeed', 'span']) {
+  for (const k of ['drawer', 'target', 'speed', 'zoomMin', 'zoomMax', 'zoomLimit', 'breath', 'cycle', 'hud', 'legMin', 'legMax', 'poiChance', 'maxHop', 'maxSpeed', 'fps', 'span']) {
     if (qs.has(k)) cfg[k] = isNaN(+qs.get(k)) ? qs.get(k) : +qs.get(k);
   }
   const [dMin, dMax, dSpeed] = cfg.speeds[cfg.speed] || cfg.speeds.slow;
   cfg.legMin = cfg.legMin || dMin;
   cfg.legMax = Math.max(cfg.legMax || dMax, cfg.legMin);
-  cfg.maxSpeed = cfg.maxSpeed > 0 ? cfg.maxSpeed : dSpeed || 1.8;
-  cfg.zoomMax = Math.max(cfg.zoomMax, cfg.zoomMin);
+  cfg.maxSpeed = cfg.maxSpeed > 0 ? cfg.maxSpeed : dSpeed || 0.9;
+  cfg.fps = cfg.fps > 0 ? cfg.fps : 24;
+  cfg.zoomLimit = cfg.zoomLimit > 0 ? cfg.zoomLimit : 0.8;
 
   const keys = Object.keys(catalog.targets);
   let playlist = cfg.target === 'all' ? keys
@@ -83,10 +84,17 @@
         if (!inSafe(x + (r.x + r.w * i / N) / z, y + (r.y + r.h * j / N) / z)) return false;
     return true;
   }
+  // Closest zoom of the whole wall: a share (zoomLimit) of the image's full
+  // resolution, where one image pixel covers one screen pixel.
+  function maxZoom() {
+    const full = TILE * Math.pow(2, current.t.levels) / (wall.w * (window.devicePixelRatio || 1));
+    const cap = cfg.zoomMax > 0 ? cfg.zoomMax * wall.widest / wall.w : Infinity;
+    return Math.max(cfg.zoomMin * 1.2, Math.min(cap, full * cfg.zoomLimit));
+  }
   // Smallest zoom at which the view centred on (x,y) is fully inside the image.
   function minFitZoom(x, y) {
     if (!inSafe(x, y)) return Infinity;
-    let lo = cfg.zoomMin, hi = cfg.zoomMax * 8;
+    let lo = cfg.zoomMin, hi = Math.max(maxZoom(), 96);
     if (fits(x, y, lo)) return lo;
     if (!fits(x, y, hi)) return Infinity;
     for (let k = 0; k < 14; k++) { const m = Math.sqrt(lo * hi); fits(x, y, m) ? hi = m : lo = m; }
@@ -131,10 +139,10 @@
   function planOptions() {
     const k = wall.widest / wall.w;
     return {
-      zoomMin: cfg.zoomMin, zoomMax: Math.max(cfg.zoomMax * k, Math.min(cfg.zoomMax, cfg.zoomMin * 2)),
+      zoomMin: cfg.zoomMin, zoomMax: maxZoom(),
       legMin: cfg.legMin, legMax: cfg.legMax, breath: cfg.breath,
       maxHop: (cfg.maxHop || 1.5) * k, maxSpeed: cfg.maxSpeed * k, aspect: wall.h / wall.w,
-      pickPoint, minFitZoom,
+      pickPoint, fits, minFitZoom,
     };
   }
 
@@ -173,7 +181,7 @@
   let asking = false, retryAt = 0, epoch = 0;
 
   const channel = () => JSON.stringify([wall.key, playlist, cfg.speed, cfg.legMin, cfg.legMax,
-    cfg.zoomMin, cfg.zoomMax, cfg.maxHop, cfg.maxSpeed, cfg.breath, cfg.cycle, cfg.poiChance]);
+    cfg.zoomMin, cfg.zoomMax, cfg.zoomLimit, cfg.maxHop, cfg.maxSpeed, cfg.breath, cfg.cycle, cfg.poiChance]);
 
   async function propose() {
     const end = leg ? leg.t0 + leg.dur : 0, from = leg;
@@ -182,8 +190,9 @@
     const key = due ? playlist[i % playlist.length] : from.key;
     const info = await loadTarget(key);
     // planning looks at `current`; no await until it is put back
-    const before = current, start = Math.max(end, Date.now()), o = planOptions();
+    const before = current, start = Math.max(end, Date.now());
     current = info;
+    const o = planOptions();
     const l = due
       ? Object.assign(planLeg(startPose(o), o), { key, since: start, t0: start + SETTLE })
       : Object.assign(planLeg(poseAt(from, end), o), { key, since: from.since, t0: start });
@@ -254,9 +263,16 @@
 
   // Browsers stop calling this while the page is hidden, so a hidden wallpaper
   // stays idle and picks the shared camera up again when it is shown.
+  // Each drawn frame is a full-screen copy for the desktop, so draw a steady
+  // `fps` instead of as many as possible. Slots follow the shared clock, which
+  // makes all monitors draw at the same moments.
+  let slot = 0;
   function tick() {
     requestAnimationFrame(tick);
-    const now = Date.now();
+    wall.drawn = performance.now();
+    const now = Date.now(), s = Math.floor(now * cfg.fps / 1000);
+    if (s === slot) return;
+    slot = s;
     if (next && (!leg || now >= leg.t0 + leg.dur || next.t0 <= now)) {
       const change = !leg || next.key !== leg.key;
       leg = next; next = null;

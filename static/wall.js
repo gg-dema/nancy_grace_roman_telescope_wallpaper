@@ -20,6 +20,7 @@
       this.span = span;
       this.onChange = onChange;
       this.pending = '';
+      this.drawn = performance.now();   // set by the drawing loop
       this.apply([this.own()]);
     }
 
@@ -51,7 +52,9 @@
     async poll() {
       const me = this.own();
       if (!this.joins()) return [me];
-      const { screens } = await post('/api/screens', { id: this.id, rect: me });
+      const { screens } = await post('/api/screens', {
+        id: this.id, rect: me, idle: (performance.now() - this.drawn) / 1000,
+      });
       return screens.some(s => String(s) === String(me)) ? screens : [me];
     }
 
