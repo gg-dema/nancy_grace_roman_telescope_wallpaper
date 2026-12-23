@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<!-- Lively Wallpaper entry: jumps to the local server once it answers.
+     install.ps1 fills in the URL; edit it here to change target or options. -->
+<html><head><meta charset="utf-8"><title>Roman First Images</title>
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden}</style>
+<script>
+  var URL = 'http://127.0.0.1:8765/?target=all';
+  // retry until the server is up (e.g. right after login)
+  (function go() {
+    fetch(URL.replace(/\/?\?.*$/, '/healthz'), {mode: 'no-cors', cache: 'no-store'})
+      .then(function () { location.replace(URL); })  // opaque: answered = up
+      .catch(function () { setTimeout(go, 3000); });
+  })();
+</script>
+</head><body></body></html>

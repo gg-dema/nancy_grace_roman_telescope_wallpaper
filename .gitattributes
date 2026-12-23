@@ -1,3 +1,6 @@
 # Shell scripts must keep Unix line endings, also when cloned on Windows
 * text=auto eol=lf
+# cmd.exe needs Windows line endings in batch files
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
 static/vendor/*.js -text -diff

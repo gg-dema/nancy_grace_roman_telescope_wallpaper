@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import logging
+import logging.handlers
 import os
 import re
 import tempfile
@@ -58,31 +59,42 @@ class TileCache:
             data = p.read_bytes()
             os.utime(p)  # mark as recently used
             return data
-        except FileNotFoundError:
+        except OSError:  # missing, or (Windows) being replaced or evicted right now
             return None
 
     def put(self, key: str, data: bytes):
         p = self._path(key)
         tmp = p.with_suffix(".tmp")
         tmp.write_bytes(data)
-        tmp.replace(p)
+        try:
+            tmp.replace(p)
+        except PermissionError:  # Windows: the target is open in another thread
+            tmp.unlink(missing_ok=True)
+            return
         with self.lock:
             self.size += len(data)
             if self.size > self.max:
                 self._evict()
 
     def _evict(self):
-        files = sorted(self.dir.glob("*.png"), key=lambda f: f.stat().st_mtime)
-        total = sum(f.stat().st_size for f in files)
+        stats = []
+        for f in self.dir.glob("*.png"):
+            try:
+                stats.append((f, f.stat()))
+            except OSError:
+                pass
+        stats.sort(key=lambda fs: fs[1].st_mtime)
+        total = sum(st.st_size for _, st in stats)
         target = int(self.max * 0.9)
-        for f in files:
+        for f, st in stats:
             if total <= target:
                 break
             try:
-                sz = f.stat().st_size
                 f.unlink()
-                total -= sz
+                total -= st.st_size
             except FileNotFoundError:
+                total -= st.st_size
+            except OSError:  # Windows: open in another thread, try next time
                 pass
         self.size = total
 
@@ -290,10 +302,16 @@ def main():
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--cache-dir", default=str(Path(tempfile.gettempdir()) / "roman-tile-cache"))
     ap.add_argument("--cache-mb", type=int, default=200)
+    ap.add_argument("--log-file", help="log here instead of stderr (rotated at 1 MB)")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args()
+    handlers = None
+    if a.log_file:  # e.g. under pythonw on Windows, which has no stderr
+        Path(a.log_file).parent.mkdir(parents=True, exist_ok=True)
+        handlers = [logging.handlers.RotatingFileHandler(
+            a.log_file, maxBytes=1_000_000, backupCount=1, encoding="utf-8")]
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO,
-                        format="%(asctime)s %(levelname)s %(message)s")
+                        format="%(asctime)s %(levelname)s %(message)s", handlers=handlers)
     cache = TileCache(Path(a.cache_dir), a.cache_mb * 1024 * 1024)
     Handler.cache = cache
     cov_dir = Path.home() / ".cache" / "roman-wallpaper"  # survives reboots

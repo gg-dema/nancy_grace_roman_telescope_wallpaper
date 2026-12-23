@@ -1,8 +1,8 @@
 # Roman First Images — Cosmic Drift live wallpaper
 
-This is a streaming live wallpaper for Ubuntu that shows the NASA Nancy Grace Roman Space Telescope **First Images**, released 7 December 2026. The camera glides slowly and continuously across the mosaics, panning and gently zooming in and out.
+This is a streaming live wallpaper for Ubuntu and Windows that shows the NASA Nancy Grace Roman Space Telescope **First Images**, released 7 December 2026. The camera glides slowly and continuously across the mosaics, panning and gently zooming in and out.
 
-The full mosaics are never downloaded. The wallpaper fetches only the 256-px tiles the current view needs. A small local proxy keeps a bounded cache of them (200 MB by default) in the system temp folder (`/tmp/roman-tile-cache` on Linux).
+The full mosaics are never downloaded. The wallpaper fetches only the 256-px tiles the current view needs. A small local proxy keeps a bounded cache of them (200 MB by default) in the system temp folder (`/tmp/roman-tile-cache` on Linux, `%TEMP%\roman-tile-cache` on Windows).
 
 ## Data source
 The tiles come from the WorldWide Telescope tile pyramids behind the CosmicDS / NASA **"Roman's First Images"** data story (`projects.cosmicds.cfa.harvard.edu/roman-first-images/`):
@@ -22,7 +22,7 @@ https://data1.wwtassets.org/cosmicds-data/<set>/{level}/{y}/{y}_{x}.png   (Tan p
 
 The STScI gallery offers only static TIFF/JPEG downloads of several GB each, so this project doesn't use it. Image credit: NASA, STScI, the Roman team, and the CosmicDS / WorldWide Telescope teams.
 
-## Install
+## Install (Linux)
 Requirements: `python3` (standard library only, no pip packages) and `curl`.
 
 ```bash
@@ -43,7 +43,7 @@ systemctl --user restart roman-wallpaper
 ./uninstall.sh
 ```
 
-To run the server by hand instead: `python3 server.py [--port 8765] [--cache-mb 200] [--cache-dir /tmp/roman-tile-cache] [-v]`
+To run the server by hand instead: `python3 server.py [--port 8765] [--cache-mb 200] [--cache-dir /tmp/roman-tile-cache] [--log-file FILE] [-v]`
 
 ## Hidamari setup
 1. Install Hidamari:
@@ -64,10 +64,36 @@ flatpak run io.github.jeffshee.Hidamari --background &
 ```
 `install.sh` also adds `~/.config/autostart/hidamari-background.desktop`, which does this at every login. Hidamari reuses the last mode and URL you picked in its window.
 
+## Windows
+On Windows the wallpaper host is [Lively Wallpaper](https://github.com/rocksdanister/lively) (free and open source; it shows web pages through WebView2). `server.py` and `static/` are the same as on Linux.
+
+Requirements: Python 3.8 or newer and the **installer** version of Lively (the Microsoft Store version keeps its data elsewhere and is not supported by the scripts):
+```powershell
+winget install -e --id Python.Python.3.12
+winget install -e --id rocksdanister.LivelyWallpaper
+```
+
+Then double-click `windows\install.cmd`, or run it from a terminal. It does three things:
+1. It registers the scheduled task **Roman wallpaper server**. At every logon, the task starts `server.py` without a window (`pythonw`), and it restarts the server if it fails. The log is in `%LOCALAPPDATA%\roman-wallpaper\server.log`.
+2. It copies `windows\lively\` into the Lively library as **Roman First Images - Cosmic Drift** and sets it on every monitor. Lively 2.2.1's `setwp` command line is broken, so the script stops Lively, writes Lively's `WallpaperLayout.json` and starts Lively again. Your previous layout is kept for the uninstaller.
+3. It registers the scheduled task **Roman wallpaper unlock check** (see below).
+
+Options: `windows\install.cmd -Query "target=carina&speed=medium" -Port 8765 -CacheMB 200`. `-NoLively` installs only the server. The page URL is `http://127.0.0.1:8765/?target=all`. On Windows, use `127.0.0.1` rather than `localhost`: Windows tries IPv6 `::1` first and loses about 2 s on every new connection.
+
+Remove everything with `windows\uninstall.cmd`. It also puts your previous Lively wallpaper back.
+
+Recommended Lively settings:
+- **Settings > General > Start with Windows**: ON (the default). Lively restores the wallpaper at login.
+- **Settings > Performance**: by default Lively pauses the wallpaper while a fullscreen app runs. The page then stops completely and rejoins the shared camera afterwards.
+- If Lively is set to **Span** or **Duplicate** placement, the installer does not set the wallpaper. Pick it in the Lively library yourself, or switch to **Per Display**, which keeps the multi-monitor behaviour described below.
+
+### Freezing after unlock
+This was tested on Windows 11 23H2 with Lively 2.2.1 and one monitor. The wallpaper never froze after an unlock. It keeps drawing even on the lock screen: the frame age that each page reports stayed at 0 s throughout. As a safety net, the **Roman wallpaper unlock check** task works like `hidamari-watch.sh`. It runs at every unlock, waits 15 s, asks `/api/stalled`, and restarts Lively only if a screen is frozen. Every run adds one line to `%LOCALAPPDATA%\roman-wallpaper\unlock.log`. Lively handles plugged and unplugged monitors itself, so nothing restarts it for those. This has not been tested here with a second monitor.
+
 ## Several monitors
 All monitors show one picture: each screen is a window onto its own part of the same view, and the image continues across the edges. They share the target, the camera movement and the target switches.
 
-- The position of each screen comes from **Settings → Displays**. If the picture is shifted at the edge, drag the monitors there so they match how they stand on your desk.
+- The position of each screen comes from **Settings → Displays** (on Windows: **Settings → System → Display**). If the picture is shifted at the edge, drag the monitors there so they match how they stand on your desk.
 - The image is aligned in desktop pixels, like the mouse pointer. On monitors with a different pixel density it therefore has a different physical size.
 - Only pages that fill a whole monitor take part, so a preview in a normal browser window does not disturb the wallpaper. `span=0` gives every monitor its own independent show again, `span=1` forces a page to take part.
 
@@ -105,7 +131,7 @@ Example: `http://localhost:8765/?target=galactic&speed=medium&zoomMin=2&zoomLimi
   - Each leg starts and stops softly and cruises at an even on-screen speed in between.
   - About three legs in four zoom, in and out by turns; the others pan. A zoom heads straight for one point of the picture.
 - **`static/wall.js`** joins the monitors. Each page reports its desktop rectangle to `/api/screens` every 2 s and gets back all live ones. Shortly before a leg ends, every page proposes the next one to `/api/leg`. The server keeps the first proposal and returns it to all, so all pages compute the same camera position.
-  - After an unlock the desktop sometimes leaves a wallpaper window frozen. Pages report when they last drew, and `hidamari-watch.sh` asks `/api/stalled` 15 s after each unlock and restarts Hidamari if a screen is frozen.
+  - After an unlock the desktop sometimes leaves a wallpaper window frozen. Pages report when they last drew, and `hidamari-watch.sh` asks `/api/stalled` 15 s after each unlock and restarts Hidamari if a screen is frozen. On Windows, `windows/unlock_check.pyw` does the same for Lively.
   - Drawing stops while a page is hidden. It then rejoins the shared camera at its current position.
 - **`static/app.js`** sets up OpenSeadragon 5 (WebGL drawer, `blendTime` 1.5 s cross-fades, preload). Before each leg it warms the tiles at the destination, and it fades through black when switching targets.
 
@@ -117,4 +143,9 @@ static/index.html, style.css, app.js, drift.js, wall.js, config.json
 static/vendor/openseadragon.min.js
 roman-wallpaper.service   systemd --user unit (template)
 install.sh / uninstall.sh
+hidamari-watch.sh, hidamari-background.desktop, hidamari.html   Hidamari helpers (Linux)
+windows/install.cmd, uninstall.cmd   Windows entry points (run the .ps1 files)
+windows/install.ps1, uninstall.ps1, common.ps1
+windows/unlock_check.pyw  restarts Lively if a screen is frozen after unlocking
+windows/lively/           the Lively wallpaper (LivelyInfo.json + launcher page)
 ```
