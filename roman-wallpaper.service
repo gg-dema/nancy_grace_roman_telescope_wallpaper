@@ -1,0 +1,15 @@
+[Unit]
+Description=Roman Space Telescope First Images live wallpaper (tile proxy on :8765)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# @PROJECT_DIR@ is replaced by install.sh
+ExecStart=/usr/bin/python3 @PROJECT_DIR@/server.py --port 8765 --cache-dir /tmp/roman-tile-cache --cache-mb 200
+Restart=on-failure
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=default.target

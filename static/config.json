@@ -1,0 +1,30 @@
+{
+  "target": "all",
+  "speed": "slow",
+  "zoomMin": 1.5,
+  "zoomMax": 12,
+  "breath": 0.3,
+  "poiChance": 0.2,
+  "cycle": 10,
+  "hud": 0,
+  "blendTime": 1.5,
+  "speeds": {
+    "slow": [
+      60,
+      90,
+      1.8
+    ],
+    "medium": [
+      35,
+      55,
+      3
+    ],
+    "fast": [
+      20,
+      30,
+      5.4
+    ]
+  },
+  "maxHop": 1.5,
+  "span": "auto"
+}

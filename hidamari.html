@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<!-- Launcher for Hidamari's "Local Webpage" mode: jumps to the local server.
+     Edit the URL below to change the target or options. -->
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;height:100%;overflow:hidden}</style>
+<script>
+  var URL = 'http://localhost:8765/?target=all';
+  function go() { location.replace(URL); }
+  // retry until the server is up (e.g. right after login)
+  fetch('http://localhost:8765/healthz', {mode: 'no-cors'}).then(go, function () { setTimeout(function(){ location.reload(); }, 3000); });
+</script>
+<meta http-equiv="refresh" content="5;url=http://localhost:8765/?target=all">
+</head><body></body></html>

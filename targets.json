@@ -1,0 +1,11 @@
+{
+  "upstream": "https://data1.wwtassets.org/cosmicds-data",
+  "targets": {
+    "galactic": { "set": "galacticcenter", "levels": 9, "name": "Milky Way Galactic Center",  "pois": [[0.5, 0.5]] },
+    "carina":   { "set": "gum31",          "levels": 8, "name": "Carina Nebula — Gum 31",     "pois": [[0.5, 0.5]] },
+    "orion":    { "set": "orionnebula",    "levels": 8, "name": "Orion Nebula",               "pois": [[0.5, 0.5]] },
+    "fornax":   { "set": "fornaxa",        "levels": 7, "name": "Fornax A (NGC 1316)",        "pois": [[0.5, 0.5]] },
+    "abell":    { "set": "abell3128",      "levels": 7, "name": "Galaxy Cluster Abell 3128",  "pois": [[0.5, 0.5]] },
+    "lmc":      { "set": "lmcbar",         "levels": 8, "name": "Large Magellanic Cloud Bar", "pois": [[0.5, 0.5]] }
+  }
+}

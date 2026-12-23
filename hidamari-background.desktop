@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Roman live wallpaper (Hidamari, background)
+Comment=Runs the Hidamari wallpaper without its window and follows monitor changes
+Exec=@PROJECT_DIR@/hidamari-watch.sh
+X-GNOME-Autostart-enabled=true

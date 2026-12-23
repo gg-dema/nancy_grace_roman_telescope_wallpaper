@@ -1,0 +1,21 @@
+html, body {
+  margin: 0; padding: 0; width: 100vw; height: 100vh;
+  overflow: hidden; background: #000; cursor: none;
+}
+#viewer {
+  position: fixed; inset: 0; width: 100vw; height: 100vh; background: #000;
+  opacity: 0; transition: opacity 2.5s ease;
+}
+#viewer.visible { opacity: 1; }
+#hud {
+  position: fixed; left: 3vw; bottom: 4vh; display: none;
+  font: 300 15px/1.4 "Inter", "Cantarell", "Ubuntu", system-ui, sans-serif;
+  color: rgba(255,255,255,.85); letter-spacing: .04em;
+  text-shadow: 0 1px 6px #000; opacity: 0; transition: opacity 2s ease;
+  pointer-events: none;
+}
+#hud.on { display: block; }
+#hud.show { opacity: 1; }
+#hud-title { font-size: 22px; font-weight: 400; }
+#hud-credit { font-size: 11px; opacity: .6; margin-top: 4px; }
+.openseadragon-container { background: #000 !important; }
