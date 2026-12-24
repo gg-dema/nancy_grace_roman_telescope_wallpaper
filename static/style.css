@@ -1,6 +1,6 @@
 html, body {
   margin: 0; padding: 0; width: 100vw; height: 100vh;
-  overflow: hidden; background: #000; cursor: none;
+  overflow: hidden; background: #000;
 }
 #viewer {
   position: fixed; inset: 0; width: 100vw; height: 100vh; background: #000;

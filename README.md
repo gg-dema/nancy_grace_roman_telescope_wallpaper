@@ -9,20 +9,33 @@ The mosaics are many gigapixels, so they are never downloaded whole. A small loc
 | Wallpaper host | [Hidamari](https://github.com/jeffshee/hidamari) | [Lively Wallpaper](https://github.com/rocksdanister/lively) (installer version) |
 | Server runs as | systemd user service | scheduled task at logon |
 | Install / remove | `./install.sh` / `./uninstall.sh` | `windows\install.cmd` / `windows\uninstall.cmd` |
+| Git branch | `main` | `windows-support` |
+
+## Tested on
+| System | Hardware | Wallpaper host | Notes |
+|---|---|---|---|
+| Ubuntu 26.04, GNOME 50, Wayland | Dell XPS 15 9530: Intel Iris Xe + NVIDIA RTX 4050 Laptop (on-demand) | Hidamari 3.7 (Flatpak) | Renders on the Intel GPU; the NVIDIA GPU is not needed |
+| Ubuntu 24.04.3 LTS | AMD Radeon GPU | Hidamari | |
+| Windows 11 | Dell XPS 15 9530 (same laptop as above) | Lively Wallpaper | No frozen screens after unlock |
 
 ## Install on Linux
 Requirements: `python3` and `curl`.
 ```bash
+sudo apt install flatpak
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install flathub io.github.jeffshee.Hidamari
 ./install.sh
 ```
-Then, once: open Hidamari, choose **Web Page** mode, enter `http://localhost:8765/?target=all`, and in the ☰ menu turn on **Pause when an application is maximized or fullscreen**. From then on the wallpaper starts by itself at login, without the Hidamari window.
+If Flatpak was just installed, log out and back in so Hidamari shows up in the app menu (or start it with `flatpak run io.github.jeffshee.Hidamari`).
+
+Then, once: open Hidamari, choose **Web Page** mode, enter `http://localhost:8765/?target=all`, and in the ☰ menu turn on **Pause when an application is maximized or fullscreen** (this works on X11 only; on Wayland it has no effect). From then on the wallpaper starts by itself at login, without the Hidamari window.
 
 The server logs with `journalctl --user -u roman-wallpaper -f`.
 
 ## Install on Windows
-Requirements: Python 3.8+ and Lively Wallpaper.
+Requirements: Python 3.8+ and Lively Wallpaper. The Windows scripts are on the `windows-support` branch.
 ```powershell
+git switch windows-support
 winget install -e --id Python.Python.3.12
 winget install -e --id rocksdanister.LivelyWallpaper
 windows\install.cmd
@@ -55,7 +68,7 @@ Fine-tuning parameters:
 - **Several monitors** show one continuous picture, aligned with your display arrangement in the system settings.
 - **Frozen after unlocking:** on Linux the desktop sometimes leaves a wallpaper window frozen after an unlock. Pages report when they last drew. After each unlock, `hidamari-watch.sh` (Linux) or `windows/unlock_check.pyw` (Windows) asks the server, and restarts the host only if a screen stopped drawing. On Windows 11 with Lively no freeze was seen in testing; the check is a safety net.
 - **Black screen?** Check that `http://localhost:8765/healthz` answers `ok`.
-- **Run the server by hand:** `python3 server.py [--port 8765] [--cache-mb 200] [--cache-dir DIR] [--log-file FILE] [-v]`.
+- **Run the server by hand:** `python3 server.py [--port 8765] [--cache-mb 200] [--cache-dir DIR] [-v]`.
 
 ## Files
 ```
@@ -63,7 +76,7 @@ server.py, targets.json     tile proxy + cache, the targets and their tile sets
 static/                     the wallpaper page (OpenSeadragon, autopilot, multi-monitor sync)
 install.sh, uninstall.sh, roman-wallpaper.service,
 hidamari-watch.sh, hidamari-background.desktop, hidamari.html          Linux
-windows/                    install/uninstall scripts, unlock check, Lively wallpaper
+windows/                    on the windows-support branch: install/uninstall scripts, unlock check, Lively wallpaper
 ```
 
 ## Credits
