@@ -2,6 +2,14 @@
 
 A live desktop wallpaper for **Linux (GNOME)** and **Windows** that slowly pans and zooms across the NASA Nancy Grace Roman Space Telescope **First Images** (released 7 December 2026).
 
+<p align="center">
+  <img src="docs/galactic-center.jpg" width="600" alt="The Roman First Images mosaic of the Milky Way's Galactic Center, with a box around a dust cloud">
+</p>
+<p align="center">
+  <img src="docs/galactic-center-zooms.jpg" width="100%" alt="Three successive zooms into the boxed dust cloud, down to the stars and pink nebulae">
+</p>
+<p align="center"><em>The Milky Way's Galactic Center, and three zooms into the boxed region. Image: NASA, STScI, Roman team.</em></p>
+
 The mosaics are many gigapixels, so they are never downloaded whole. A small local server (`server.py`, Python standard library only) streams the 256-px tiles the current view needs and keeps a cache of up to 200 MB in the system temp folder. A desktop host shows the page `static/` as the wallpaper:
 
 | | Linux | Windows |
